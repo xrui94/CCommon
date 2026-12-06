@@ -50,7 +50,12 @@ extern "C"
 
     void cckit_uuid_generate(cckit_uuid_t* out)
     {
-        static boost::uuids::random_generator gen;
+        // 【2026-12-06 修复线程安全】原实现为函数局部 static，多个线程并发调用
+        // cckit_uuid_generate 时共享同一个 boost 随机发生器（chacha20_12），
+        // 其 operator() 非线程安全，并发调用会破坏内部状态导致崩溃/重复 UUID。
+        // 改为 thread_local：每线程独立发生器，boost 构造时自动播种，零锁。
+        // static boost::uuids::random_generator gen;
+        thread_local boost::uuids::random_generator gen;
         boost::uuids::uuid uuid = gen();
         from_boost(out, uuid);
     }
